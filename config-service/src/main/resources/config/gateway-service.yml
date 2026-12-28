@@ -1,0 +1,3 @@
+server.port: 8080
+# Routage dynamique : les routes sont déduites des services inscrits dans Eureka
+spring.cloud.gateway.server.webflux.discovery.locator: {enabled: true, lower-case-service-id: true}

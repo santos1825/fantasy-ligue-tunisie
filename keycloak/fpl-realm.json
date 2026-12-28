@@ -1,0 +1,66 @@
+{
+ "realm": "fpl",
+ "enabled": true,
+ "registrationAllowed": true,
+ "roles": {
+  "realm": [
+   {
+    "name": "ADMIN"
+   },
+   {
+    "name": "USER"
+   }
+  ]
+ },
+ "clients": [
+  {
+   "clientId": "fpl-client",
+   "publicClient": true,
+   "directAccessGrantsEnabled": true,
+   "redirectUris": [
+    "http://localhost:8080/*"
+   ],
+   "webOrigins": [
+    "http://localhost:8080"
+   ]
+  }
+ ],
+ "users": [
+  {
+   "username": "admin",
+   "enabled": true,
+   "emailVerified": true,
+   "email": "admin@fpl.tn",
+   "firstName": "admin",
+   "lastName": "FPL",
+   "credentials": [
+    {
+     "type": "password",
+     "value": "admin123",
+     "temporary": false
+    }
+   ],
+   "realmRoles": [
+    "ADMIN"
+   ]
+  },
+  {
+   "username": "player",
+   "enabled": true,
+   "emailVerified": true,
+   "email": "player@fpl.tn",
+   "firstName": "player",
+   "lastName": "FPL",
+   "credentials": [
+    {
+     "type": "password",
+     "value": "player123",
+     "temporary": false
+    }
+   ],
+   "realmRoles": [
+    "USER"
+   ]
+  }
+ ]
+}

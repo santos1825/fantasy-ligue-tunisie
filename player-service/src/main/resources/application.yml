@@ -1,0 +1,3 @@
+spring:
+  application.name: player-service
+  config.import: "configserver:http://localhost:8888"

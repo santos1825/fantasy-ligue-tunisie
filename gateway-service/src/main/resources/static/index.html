@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fantasy Ligue Tunisie</title>
+<style>
+body{font-family:system-ui;margin:0;background:#f4f6f5;color:#17201c}header{background:#b3132b;color:#fff;padding:16px}
+main{max-width:860px;margin:auto;padding:16px}section{background:#fff;border-radius:10px;padding:16px;margin-bottom:16px;overflow-x:auto}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}
+input,button{padding:8px;margin:4px}button{background:#b3132b;color:#fff;border:0;border-radius:6px;cursor:pointer}.hide{display:none}#msg{font-weight:600}
+</style></head><body>
+<header><h1>Fantasy Ligue Tunisie</h1></header><main>
+<p id="msg"></p>
+<section id="auth"><h2>Connexion</h2><input id="user" placeholder="Utilisateur"><input id="pass" type="password" placeholder="Mot de passe"><button onclick="login()">Se connecter</button>
+<p><a href="http://localhost:8180/realms/fpl/account" target="_blank">Créer un compte</a></p></section>
+<div id="app" class="hide">
+<section><h2>Mon équipe</h2><p>5 joueurs, 1 gardien, 2 max par club, budget 45 M. C = capitaine (points doublés).</p>
+<input id="team" placeholder="Nom de l’équipe"><span id="budget"></span>
+<table><thead><tr><th>Choix</th><th>C</th><th>Joueur</th><th>Poste</th><th>Club</th><th>Prix</th><th>Points</th><th class="admin hide">Admin</th></tr></thead><tbody id="players"></tbody></table>
+<button onclick="save()">Enregistrer / transferts</button></section>
+<section><h2>Classement</h2><table id="rank"></table></section>
+<section><h2>Notifications</h2><ul id="notes"></ul></section>
+</div></main>
+<script>
+// Interface servie par la Gateway : tous les appels passent par le routage dynamique
+let token, me, mine, list=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const picked=()=>[...document.querySelectorAll('.pick:checked')].map(e=>+e.value);
+async function login(){
+  const body=new URLSearchParams({grant_type:'password',client_id:'fpl-client',username:$('user').value,password:$('pass').value});
+  const r=await fetch('http://localhost:8180/realms/fpl/protocol/openid-connect/token',{method:'POST',body});
+  if(!r.ok){$('msg').textContent='Identifiants incorrects';return}
+  token=(await r.json()).access_token;
+  const claims=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+  me=claims.preferred_username;
+  $('auth').className='hide';$('app').className='';$('msg').textContent='';
+  await load();
+  if(claims.realm_access?.roles.includes('ADMIN'))document.querySelectorAll('.admin').forEach(e=>e.classList.remove('hide'));
+}
+async function api(url,method='GET',data){
+  const r=await fetch(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:data&&JSON.stringify(data)});
+  if(!r.ok){$('msg').textContent='Erreur '+r.status+(r.status==400?' : vérifiez les règles de l’équipe':r.status==401?' : reconnectez-vous':'');throw r.status}
+  return r.json();
+}
+async function load(){
+  list=await api('/player-service/api/players');
+  const ranking=await api('/team-service/api/teams/ranking');
+  mine=ranking.find(t=>t.owner===me);
+  const ids=mine?mine.players.map(p=>p.id):[];
+  if(mine)$('team').value=mine.name;
+  const admin=!document.querySelector('th.admin').classList.contains('hide');
+  $('players').innerHTML=list.map(p=>`<tr><td><input type="checkbox" class="pick" value="${p.id}" ${ids.includes(p.id)?'checked':''} onchange="total()"></td><td><input type="radio" name="cap" value="${p.id}" ${mine?.captainId===p.id?'checked':''}></td><td>${esc(p.name)}</td><td>${p.poste}</td><td>${esc(p.club)}</td><td>${p.price} M</td><td>${p.points}</td><td class="admin ${admin?'':'hide'}"><button onclick="addPoints(${p.id})">+5</button></td></tr>`).join('');
+  total();
+  $('rank').innerHTML=ranking.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.name)}</td><td>${esc(t.owner)}</td><td>${t.totalPoints} pts</td></tr>`).join('');
+  $('notes').innerHTML=(await api('/notification-service/api/notifications')).map(n=>`<li>${esc(n.message)}</li>`).join('');
+}
+function total(){$('budget').textContent=' Coût : '+picked().reduce((s,id)=>s+list.find(p=>p.id===id).price,0)+' / 45 M'}
+async function save(){
+  const captain=document.querySelector('[name=cap]:checked');
+  await api('/team-service/api/teams',mine?'PUT':'POST',{name:$('team').value,playerIds:picked(),captainId:captain?+captain.value:null});
+  $('msg').textContent='Équipe enregistrée';
+  setTimeout(load,800); // laisse le temps à RabbitMQ de livrer la notification
+}
+async function addPoints(id){await api(`/player-service/api/players/${id}/points?value=5`,'PUT');await load()}
+</script></body></html>

@@ -1,0 +1,4 @@
+server.port: 8082
+spring:
+  datasource.url: jdbc:h2:file:./data/teamdb
+  jpa.hibernate.ddl-auto: validate
