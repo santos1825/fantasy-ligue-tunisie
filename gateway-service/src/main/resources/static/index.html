@@ -26,6 +26,8 @@ a{color:#e11d48}
 #rank li,#notes li{background:#374151;margin:6px 0;padding:10px 14px;border-radius:10px}
 #score{display:flex;justify-content:space-between;align-items:center;background:#fff;color:#111827;border-radius:14px;padding:12px 18px;margin-top:12px;font-size:20px;font-weight:700}
 #score b{background:#e11d48;color:#fff;border-radius:20px;padding:4px 14px}
+table{width:100%;border-collapse:collapse;background:#fff;color:#111827;border-radius:12px;overflow:hidden}
+td,th{padding:8px;text-align:left;border-bottom:1px solid #e5e7eb}
 </style></head><body>
 <header><h1>Fantasy Ligue Tunisie</h1></header><main>
 <p id="msg"></p>
@@ -35,10 +37,11 @@ a{color:#e11d48}
 <h2>Mon équipe</h2><input id="team" placeholder="Nom de l’équipe"><b id="budget"></b><button onclick="save()">Enregistrer</button>
 <div id="score"></div>
 <div id="pitch"></div>
+<h2>Mes joueurs</h2><div id="details"></div>
 <h2>Joueurs</h2><div id="tabs"></div><div id="players" class="cards"></div>
 <h2>Classement</h2><ol id="rank"></ol>
 <h2>Notifications</h2><ul id="notes"></ul>
-</div></main>
+</div><div id="dash" class="hide"></div></main>
 <script>
 let token,me,admin,mine,cap=null,sel=[],list=[],poste='GK';
 const NOMS={GK:'Gardien',DEF:'Défenseur',MID:'Milieu',FWD:'Attaquant'};
@@ -67,6 +70,8 @@ async function load(){
   list=await api('/player-service/api/players');
   const ranking=await api('/team-service/api/teams/ranking');
   mine=ranking.find(t=>t.owner===me);
+    if(admin)return dashboard(ranking);
+  $('details').innerHTML=mine?table(['Joueur','Poste','Points'],mine.players.map(p=>[esc(p.name)+(p.id===mine.captainId?' ★':''),p.poste,p.id===mine.captainId?p.points*2:p.points])):'';
   if(mine){$('team').value=mine.name;sel=mine.players.map(p=>p.id);cap=mine.captainId}
   draw();
   $('score').innerHTML=mine?`<span>${esc(mine.name)}</span><b>${mine.totalPoints} pts</b>`:'<span>Créez votre équipe</span>';
@@ -101,4 +106,12 @@ async function save(){
   say('Équipe enregistrée');setTimeout(load,800);
 }
 async function addPoints(id){await api(`/player-service/api/players/${id}/points?value=5`,'PUT');await load()}
+const table=(head,rows)=>`<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+function dashboard(ranking){
+  $('app').className='hide';$('dash').className='';
+  $('dash').innerHTML='<h2>Administration</h2><button onclick="gameweek()">Simuler une journée</button><h2>Utilisateurs</h2>'
+    +table(['Utilisateur','Équipe','Points'],ranking.map(t=>[esc(t.owner),esc(t.name),t.totalPoints]))
+    +'<h2>Joueurs</h2>'+table(['Joueur','Club','Poste','Prix','Points'],list.map(p=>[esc(p.name),esc(p.club),p.poste,p.price,p.points]));
+}
+async function gameweek(){say('Simulation en cours...');await api('/player-service/api/players/gameweek','POST');await load();say('Journée simulée : points mis à jour')}
 </script></body></html>
